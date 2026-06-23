@@ -147,7 +147,7 @@ def get_keyword_planner_ideas():
 
 
 def send_telegram_brief(file_path):
-    """Parses and transmits the finalized markdown performance brief to Telegram safely via HTML."""
+    """Parses and formats the finalized performance brief into a beautifully polished Telegram alert."""
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
 
@@ -160,28 +160,51 @@ def send_telegram_brief(file_path):
         with open(file_path, "r") as f:
             report_text = f.read()
 
-        # Securely escape raw characters that break Telegram HTML parsing
+        # 1. Clean up core markdown syntax that makes Telegram layout messy
         report_text = report_text.replace("&", "&amp;").replace(
             "<", "&lt;").replace(">", "&gt;")
 
-        # Convert simple Markdown header tags into clean bolding for Telegram display
+        # Remove markdown headers and replace them with elegant typography breaks
         report_text = report_text.replace(
-            "# 🍕 Daily Pizzeria Ads Optimization Brief", "<b>🍕 Daily Pizzeria Ads Optimization Brief</b>")
+            "# 🍕 Daily Pizzeria Ads Optimization Brief", "")
         report_text = report_text.replace(
-            "### 🔮 7-Day Forecast Evaluation", "<b>🔮 7-Day Forecast Evaluation</b>")
-        # Convert **bold** pairs into balanced HTML bold tags
-        report_text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", report_text)
+            "## PPC Growth Optimization Report: Local Pizzeria Campaign", "")
+
+        report_text = report_text.replace(
+            "### 1. Performance Check", "<b>───────────────────\n📊 1. PERFORMANCE CHECK</b>")
+        report_text = report_text.replace(
+            "### 2. Negative Match Exclusions", "<b>───────────────────\n🚫 2. NEGATIVE MATCH EXCLUSIONS</b>")
+        report_text = report_text.replace(
+            "### 3. High-Performance Keyword Additions", "<b>───────────────────\n🚀 3. KEYWORD ADDITIONS</b>")
+        report_text = report_text.replace(
+            "### 4. 7-Day Forecasting Forecast", "<b>───────────────────\n📈 4. 7-DAY FORECASTING</b>")
+        report_text = report_text.replace(
+            "### 🔮 7-Day Forecast Evaluation", "<b>🔮 HISTORICAL AUDIT EVALUATION</b>")
+
+        # Convert standard Markdown bolding to native HTML bolding tags
+        report_text = report_text.replace("**", "<b>").replace("**", "</b>")
+
+        # Replace messy markdown bullets with clean, aligned emojis
+        report_text = report_text.replace("* ", "• ").replace("* ", "• ")
+
+        # 2. Wrap everything in a premium layout header and footer
+        formatted_brief = (
+            "🍕 <b>JIMMY & JOE'S PIZZERIA</b> 🍕\n"
+            "🗓️ <i>Daily Ads Optimization Brief</i>\n"
+            f"{report_text.strip()}\n\n"
+            "🏁 <i>End of daily diagnostic sweep.</i>"
+        )
 
         # Enforce Telegram character limitations safely
-        if len(report_text) > 4000:
-            report_text = report_text[:4000] + \
-                "\n\n<b>...[Truncated, check workspace for full file]</b>"
+        if len(formatted_brief) > 4000:
+            formatted_brief = formatted_brief[:4000] + \
+                "\n\n<b>...[Truncated, view workspace file]</b>"
 
         url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
         payload = {
             "chat_id": chat_id,
-            "text": report_text,
-            "parse_mode": "HTML"  # Swapped from Markdown to HTML to avoid stray token crashes
+            "text": formatted_brief,
+            "parse_mode": "HTML"
         }
 
         response = requests.post(url, json=payload)
@@ -191,7 +214,6 @@ def send_telegram_brief(file_path):
             print(f"❌ Telegram API Error Payload: {response.text}")
     except Exception as e:
         print(f"❌ Failed to dispatch Telegram broadcast: {e}")
-
 # ==========================================
 # PHASE 3: AGENT COORDINATION PIPELINE
 # ==========================================
