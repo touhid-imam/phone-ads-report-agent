@@ -2,8 +2,9 @@ name: Daily Pizzeria Ads Optimization Loop
 
 on:
   schedule:
-    # Triggers every single day at 12:00 UTC (5:00 AM Arizona/Phoenix Time, MST = UTC-7 year-round)
-    - cron: "0 12 * * *"
+    # Triggers every single day at 12:17 UTC (5:17 AM Arizona/Phoenix Time, MST = UTC-7 year-round)
+    # Offset 17 min past the hour to dodge GitHub runner queue spikes on the hour.
+    - cron: "17 12 * * *"
   workflow_dispatch: # Allows you to manually force execution via a button on GitHub anytime
 
 permissions:
