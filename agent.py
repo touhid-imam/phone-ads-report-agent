@@ -138,12 +138,41 @@ def get_keyword_planner_ideas():
                  "Monthly Volume": r.keyword_idea_metrics.avg_monthly_searches} for r in response]
         return pd.DataFrame(data).head(15)
     except Exception as e:
+        # Explorer-access tokens cannot call the Keyword Planner. Warn and continue.
         print(f"⚠️ Keyword Planner Extraction Warning: {e}")
-        return pd.DataFrame()
+        return None
 
 # ==========================================
 # PHASE 4: TELEGRAM NOTIFICATION PIPELINE
 # ==========================================
+
+
+def _balance_bold_tags(text):
+    """Rebuilds <b>/</b> so every open tag has a matching close.
+
+    Walks the tags left to right: closes a dangling <b> before opening a new one,
+    drops orphan </b> with no open partner, and appends a final </b> if one is
+    left open. Guarantees Telegram's HTML parser accepts the bold entities.
+    """
+    out = []
+    open_count = 0
+    for token in re.split(r"(</?b>)", text):
+        if token == "<b>":
+            if open_count > 0:          # already open -> close before reopening
+                out.append("</b>")
+                open_count -= 1
+            out.append("<b>")
+            open_count += 1
+        elif token == "</b>":
+            if open_count == 0:         # orphan close -> drop it
+                continue
+            out.append("</b>")
+            open_count -= 1
+        else:
+            out.append(token)
+    if open_count > 0:                  # dangling open -> close at the end
+        out.append("</b>" * open_count)
+    return "".join(out)
 
 
 def send_telegram_brief(file_path):
@@ -181,11 +210,20 @@ def send_telegram_brief(file_path):
         report_text = report_text.replace(
             "### 🔮 7-Day Forecast Evaluation", "<b>🔮 HISTORICAL AUDIT EVALUATION</b>")
 
-        # Convert standard Markdown bolding to native HTML bolding tags
-        report_text = report_text.replace("**", "<b>").replace("**", "</b>")
+        # Convert paired Markdown bold (**text**) to balanced HTML <b>...</b>.
+        # Old code did two sequential .replace("**", ...) calls which turned every
+        # ** into <b> (the second replace found nothing), producing unclosed tags.
+        report_text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>",
+                             report_text, flags=re.DOTALL)
+        # Drop any leftover stray ** that had no matching partner.
+        report_text = report_text.replace("**", "")
 
         # Replace messy markdown bullets with clean, aligned emojis
         report_text = report_text.replace("* ", "• ").replace("* ", "• ")
+
+        # Final safety net: ensure every <b> has a matching </b>, else Telegram's
+        # strict HTML parser rejects the whole payload (error_code 400).
+        report_text = _balance_bold_tags(report_text)
 
         # 2. Wrap everything in a premium layout header and footer
         formatted_brief = (
@@ -199,6 +237,8 @@ def send_telegram_brief(file_path):
         if len(formatted_brief) > 4000:
             formatted_brief = formatted_brief[:4000] + \
                 "\n\n<b>...[Truncated, view workspace file]</b>"
+            # Truncation may have sliced through a tag; rebalance the whole payload.
+            formatted_brief = _balance_bold_tags(formatted_brief)
 
         url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
         payload = {
@@ -212,6 +252,15 @@ def send_telegram_brief(file_path):
             print("📱 Performance brief successfully transmitted to Telegram!")
         else:
             print(f"❌ Telegram API Error Payload: {response.text}")
+            # HTML rejected anyway -> strip tags and resend as plain text so the
+            # brief still gets delivered instead of being lost entirely.
+            plain = re.sub(r"</?[a-z]+>", "", formatted_brief)
+            fallback = requests.post(
+                url, json={"chat_id": chat_id, "text": plain})
+            if fallback.status_code == 200:
+                print("📱 Delivered as plain-text fallback.")
+            else:
+                print(f"❌ Plain-text fallback also failed: {fallback.text}")
     except Exception as e:
         print(f"❌ Failed to dispatch Telegram broadcast: {e}")
 # ==========================================
@@ -268,7 +317,7 @@ def run_optimization_agent():
     {perf_df.to_string(index=False) if not perf_df.empty else "No search traffic recorded yesterday."}
     
     Google Keyword Planner Suggestions:
-    {planner_df.to_string(index=False) if not planner_df.empty else "No external planner vectors found."}
+    {planner_df.to_string(index=False) if planner_df is not None and not planner_df.empty else "No external planner vectors found."}
     
     Generate a precise Markdown optimization report covering:
     1. **Performance Check**: Brief execution audit of yesterday's search volume, conversion cost, and efficiency anomalies.
