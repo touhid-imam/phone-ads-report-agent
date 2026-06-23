@@ -1,0 +1,38 @@
+name: Daily Pizzeria Ads Optimization Loop
+
+on:
+  schedule:
+    # Triggers every single day at 14:00 UTC (7:00 AM Arizona Time)
+    - cron: "0 14 * * *"
+  workflow_dispatch: # Allows you to manually force execution via a button on GitHub anytime
+
+jobs:
+  execute-pipeline:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Secure Python Environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Runtime Library Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install google-genai google-ads requests pandas python-dotenv
+
+      - name: Reconstruct Secure Cloud Configuration Profiles
+        run: |
+          echo "${{ secrets.GOOGLE_ADS_YAML_BASE64 }}" | base64 --decode > google-ads.yaml
+
+      - name: Execute Analytical Pipeline & Broadcast Alerts
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python agent.py

@@ -1,0 +1,11 @@
+# Private Account Credentials
+google-ads.yaml
+client_secret.json
+.env
+
+# Local Workspace Artifacts
+venv/
+__pycache__/
+agent_data.db
+growth_brief.md
+.DS_Store
