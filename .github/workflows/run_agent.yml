@@ -1,17 +1,16 @@
-name: Daily Pizzeria Ads Optimization Loop
+name: Daily CellPoint Ads Optimization Loop
 
 on:
   schedule:
-    # Triggers every single day at 12:17 UTC (5:17 AM Arizona/Phoenix Time, MST = UTC-7 year-round)
-    # Offset 17 min past the hour to dodge GitHub runner queue spikes on the hour.
-    - cron: "17 12 * * *"
-  workflow_dispatch: # Allows you to manually force execution via a button on GitHub anytime
+    # Triggers daily at 13:00 UTC (6:00 AM Arizona Time, UTC-7 no DST)
+    - cron: "0 13 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ads-loop
+  group: cellpoint-ads-loop
   cancel-in-progress: false
 
 jobs:
@@ -43,7 +42,10 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CELLPOINT_CAMPAIGN_ID: ${{ secrets.CELLPOINT_CAMPAIGN_ID }}
+          CUSTOMER_ID: ${{ secrets.CUSTOMER_ID }}
         run: |
+          set -e
           python3 agent.py
 
       - name: Notify On Failure
@@ -54,4 +56,4 @@ jobs:
         run: |
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             -d chat_id="${TELEGRAM_CHAT_ID}" \
-            -d text="❌ Pizzeria Ads workflow FAILED. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            -d text="❌ CellPoint Ads workflow FAILED. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

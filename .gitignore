@@ -5,6 +5,7 @@ client_secret.json
 
 # Local Workspace Artifacts
 venv/
+my_env/
 __pycache__/
 agent_data.db
 growth_brief.md
